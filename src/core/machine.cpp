@@ -85,6 +85,12 @@ bool Machine::start() {
   return true;
 }
 
+Matrix list_matrix(const Gl2D& gl) {
+  // The BGAs are drawn with the screen's own glTranslatef and glRotatef.
+  const std::array<float, 6> m = gl.list_matrix();
+  return {m[0], m[1], m[2], m[3], m[4], m[5]};
+}
+
 bool Machine::load_bga(LoadedBga& into, const std::string& res) {
   into = LoadedBga{};
   const std::optional<std::string> json = host_.read_text("bga/" + res);
@@ -118,7 +124,7 @@ void Machine::draw_bga(Gl2D& gl, const LoadedBga& bga, int t) {
   if (!bga.player) return;
   // t below zero counts as zero.
   if (const std::optional<Color> last =
-          bga.player->draw(gl.list(), static_cast<float>(t < 0 ? 0 : t), bga_brightness_, bga_alpha_)) {
+          bga.player->draw(gl.list(), static_cast<float>(t < 0 ? 0 : t), bga_brightness_, bga_alpha_, list_matrix(gl))) {
     gl.color(*last);
   }
 }
@@ -242,6 +248,11 @@ void Machine::logo_play(Gl2D& gl) {
 void Machine::intro_start() {
   // The intro is a BGA, 01.dat, with AUDIO\001.AUD only with DEMO SOUND (as the SE).
   host_.stop_track();
+  // With credits, straight to the title (0x29f67).
+  if (coins_or_free() != 0) {
+    state_ = kStateTitleLoad;
+    return;
+  }
   load_bga(screen_, "01");
   if (config_.demo_sound != 0) host_.play_track(kIntroTrack);
   step_ = 0;
@@ -271,6 +282,7 @@ void Machine::title_load() {
   frame_count_ = 0;
   players_ = 0;
   stage_ = 0;
+  mods_[0] = mods_[1] = 0;  // 0x2a00e
   load_bga(screen_, "82");
   state_ = kStateTitle;
 }
@@ -305,12 +317,15 @@ void Machine::title_play(Gl2D& gl) {
     state_ = kStateChoice;
   }
   if (credits() != 0) {
+    // A player who joins restarts the attract loop's turns (0x2a325).
     if ((players_ & 1) == 0 && (pressed_ & input::kCenter) != 0) {
+      attract_turn_ = 0;
       spend_credit();
       players_ |= 1;
     } else {
       if ((players_ & 2) != 0) return;
       if ((pressed_ & (input::kCenter << input::kPlayer2Shift)) == 0) return;
+      attract_turn_ = 0;
       spend_credit();
       players_ |= 2;
     }
@@ -453,15 +468,17 @@ void Machine::draw_hud(Gl2D& gl) {
   }
   // The texts below blink with the 240 Hz clock: alpha = |(t % 200 - 100) / 100| + 0.2.
   const auto blink = static_cast<float>(std::fabs(static_cast<float>(static_cast<int>(ticks_ % 200) - 100) * 0.01f) + 0.2);
+  // The song list (state 0xb) shows none of them (0x208c9).
+  if (state_ == kStateSelect) return;
   gl.color(1, 1, 1, blink);
-  if (state_ < kStateSelect) {
-    if (state_ == 2) {
-      if ((players_ & 1) == 0) ui_.piece(gl, 0x30, 0x16, kPieceWait);
-      if ((players_ & 2) == 0) ui_.piece(gl, 0x1a8, 0x16, kPieceWait);
-    }
+  if (state_ == 2) {
+    // The game, but not the demo (0x20935).
+    if ((players_ & 0x100000) != 0) return;
+    if ((players_ & 1) == 0) ui_.piece(gl, 0x30, 0x16, kPieceWait);
+    if ((players_ & 2) == 0) ui_.piece(gl, 0x1a8, 0x16, kPieceWait);
     return;
   }
-  if (state_ != kStateSelect && state_ != kStateTitle) return;
+  if (state_ != kStateTitle) return;
   if ((players_ & 0x20) != 0) {
     if ((players_ & 1) == 0) ui_.piece(gl, 0x30, 0x16, kPieceWait);
     if ((players_ & 2) == 0) ui_.piece(gl, 0x1a8, 0x16, kPieceWait);

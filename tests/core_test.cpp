@@ -128,6 +128,17 @@ void test_gl2d() {
   list.clear();
   gl.quad(7, {10, 0, 0, 0}, {10, 0, 0, 0}, {10, 0, 0, 0}, {10, 0, 0, 0});
   check(near(list.vertices()[0].x, 0) && near(list.vertices()[0].y, 470), "giro de 90 grados como glRotatef");
+  // What the BGAs draw straight into the list follows the same matrix (y down there).
+  gl.identity();
+  gl.translate(320, 240);
+  gl.rotate(30);
+  gl.translate(-320, -240);
+  list.clear();
+  gl.quad(7, {100, 400, 0, 0}, {100, 400, 0, 0}, {100, 400, 0, 0}, {100, 400, 0, 0});
+  const piu::Matrix m = piu::list_matrix(gl);
+  const float lx = 100, ly = 480 - 400;
+  check(near(m.a * lx + m.b * ly + m.c, list.vertices()[0].x) && near(m.d * lx + m.e * ly + m.f, list.vertices()[0].y),
+        "la matriz de los BGA es la de Gl2D");
 }
 
 void test_intro_screen() {

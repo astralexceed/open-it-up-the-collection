@@ -359,7 +359,8 @@ void Machine::select_mode_out(Gl2D& gl) {
 
 void Machine::draw_layer(Gl2D& gl, const LoadedBga& bga, int layer, int t) {
   if (!bga.player) return;
-  bga.player->draw_layer(gl.list(), layer, static_cast<float>(t < 0 ? 0 : t), bga_brightness_, 0.0f, 0.0f, bga_alpha_);
+  bga.player->draw_layer(gl.list(), layer, static_cast<float>(t < 0 ? 0 : t), bga_brightness_, 0.0f, 0.0f, bga_alpha_,
+                         list_matrix(gl));
 }
 
 int Machine::list_index(int i) const {

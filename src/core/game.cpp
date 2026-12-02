@@ -202,8 +202,9 @@ void Machine::judge(std::uint32_t pressed) {
   }
   // SE: the position comes from the song's time as the last frame set it, the same for
   // both ticks of a frame; only the bpm segment follows the clock.
-  int p = static_cast<int>(static_cast<float>(static_cast<long long>(song_time_ - c.start[segment_] * 240 / 100)) *
-                           c.bpm[segment_] * 0.004166666883975267f);
+  // In the x87's extended precision (double here): time x bpm x (float) 1/240 (0x24bb3).
+  int p = static_cast<int>(static_cast<double>(song_time_ - c.start[segment_] * 240 / 100) * c.bpm[segment_] *
+                           static_cast<double>(0.004166666883975267f));
   if (!demo) p -= 13;
   int row = p * c.rows_per_beat / 60 + 1;
   if (row < 0 || row > 0x7ff) row = 0;
@@ -265,7 +266,8 @@ void Machine::judge(std::uint32_t pressed) {
         if ((lit & kColumnBits[col] << (k * input::kPlayer2Shift)) != 0) press_count_[k * 5 + col] = 0;
       }
     }
-    if (last_scored_[0] < target[0]) step(0, target[0], verdict[0]);
+    // P1's pad steps in DOUBLE or when P1 plays (0x24e7b).
+    if (last_scored_[0] < target[0] && (both_halves || (players_ & 1) != 0)) step(0, target[0], verdict[0]);
   }
   if (both_halves) {
     if (!demo && last_scored_[0] < target[0]) step(1, target[0], verdict[0]);
@@ -289,7 +291,8 @@ void Machine::judge(std::uint32_t pressed) {
       if (p_[1].effect_timer > 0) --p_[1].effect_timer;
     }
   } else {
-    if (!demo && last_scored_[1] < target[1]) step(1, target[1], verdict[1]);
+    // P2's pad steps only when P2 plays (0x251b9).
+    if (!demo && last_scored_[1] < target[1] && (players_ & 2) != 0) step(1, target[1], verdict[1]);
     for (int k = 0; k < 2; ++k) {
       if (last_scored_[k] >= target[k]) continue;
       const char s = row_state(target[k], k * 5, 5);
@@ -314,9 +317,12 @@ void Machine::judge(std::uint32_t pressed) {
       if (p_[1].effect_timer > 0) --p_[1].effect_timer;
     }
   }
-  // The speed of RANDOM speed and of the items ends with its rows.
-  if (p_[0].effect_timer == 0) item_[0] = 0;
-  if (p_[1].effect_timer == 0) item_[1] = 0;
+  // The items end with their rows, in the mode 0x40 only (0x2548b): RANDOM speed is never
+  // cleared, it keeps its last speed until it draws a new one.
+  if ((players_ & 0x40) != 0) {
+    if (p_[0].effect_timer == 0) item_[0] = 0;
+    if (p_[1].effect_timer == 0) item_[1] = 0;
+  }
 }
 
 void Machine::score(int player, char judgment) {
@@ -324,11 +330,19 @@ void Machine::score(int player, char judgment) {
   const bool couple = (players_ & 0x40) != 0;
   const int fpb = chart3_.rows_per_beat;
   if ((mods_[player] & 0x200) != 0 && p.effect_timer == 0) {
-    // RANDOM speed: 2 or 4 (or none) for 4 to 7 beats... times 4 rows a beat.
+    // RANDOM speed: 2 or 4 (or the same) for 4 to 7 beats... times 4 rows a beat.
+    // A third draw (r % 3 == 2) keeps the speed it had. In DOUBLE P1's draw is both halves'.
+    const bool both = player == 0 && (players_ & 0x20) != 0;
     const int r = random_.next();
-    if (r % 3 == 0) item_[player] = 2;
-    else if (r % 3 == 1) item_[player] = 4;
+    if (r % 3 == 0) {
+      item_[player] = 2;
+      if (both) item_[1] = 2;
+    } else if (r % 3 == 1) {
+      item_[player] = 4;
+      if (both) item_[1] = 4;
+    }
     p.effect_timer = fpb * 4 * (random_.next() % 4 + 4);
+    if (both) p_[1].effect_timer = p.effect_timer;
   }
   if (couple && judgment > '6') {
     // The items of the mode 0x40, by the combo the GOOD, BAD or MISS breaks; they act on
@@ -448,12 +462,12 @@ void Machine::score(int player, char judgment) {
 
 void Machine::game_play(Gl2D& gl) {
   // TEST goes to the service menu from any phase; CLEAR (phase 6) leaves the
-  // song for state 0.
-  if ((pressed_ & input::kTest) != 0) game_phase_ = 5;
-  if ((pressed_ & input::kClear) != 0 && game_phase_ != 5) {
+  // song for state 0. CLEAR is tested after TEST, so with both it wins (0x25b26).
+  if ((pressed_ & input::kClear) != 0) {
     game_quit();
     return;
   }
+  if ((pressed_ & input::kTest) != 0) game_phase_ = 5;
   const int t = game_frame_;
   bga_color(1, 1);
   switch (game_phase_) {
@@ -558,6 +572,16 @@ void Machine::game_step(Gl2D& gl) {
     }
     song_time_ = clock_;
   }
+  if (demo && config_.demo_sound == 0) {
+    // The silent demo's time runs a few ticks behind, by the chart's CD track: the words
+    // at 0x12b724 (0x25eba). The first four overlap other data, as in the game.
+    static constexpr std::int16_t kSilentLag[64] = {
+        -7864, 16250, 28836, 16253, 1, 0, 0, 0, 1, 1, 0, 3, -2, -1, 2, 1, -1, 2, 0, 1, 1, 0,
+        0,     1,     0,     2,     1, 0, 1, 1, 3, -1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0,     0,     0,     0,     0, 0, 0, 0, 0, 0, 0, 16256, 0, 16256, 0, 0, 1, 0, 0, 0};
+    const int track = chart3_.cd_track;
+    if (track >= 0 && track < 64) song_time_ -= kSilentLag[track];
+  }
   if (song_time_max_ <= song_time_) song_time_max_ = song_time_;
   song_time_ = song_time_max_ < 0 ? 0 : song_time_max_;
 
@@ -604,7 +628,8 @@ void Machine::game_step(Gl2D& gl) {
     return;
   }
   const Chart3& c = chart3_;
-  position_ = static_cast<int>(static_cast<float>(song_time_ - c.start[segment_] * 240 / 100) * c.bpm[segment_]);
+  // The x87 keeps the product in extended precision before truncating: double, not float.
+  position_ = static_cast<int>(static_cast<double>(song_time_ - c.start[segment_] * 240 / 100) * c.bpm[segment_]);
   beat60_ = position_ / 0xf0;
   flash_ = ((beat60_ + 6000) % 0x3c) / 0x2d;
   if (flash_ < 0) flash_ = 0;
@@ -617,8 +642,13 @@ void Machine::game_step(Gl2D& gl) {
       draw_bga(gl, screen_, song_time_ / 4);
     }
   } else {
-    // An item given: the screen goes white instead of the BGA.
-    gl.color(1, 1, 1, 1);
+    // An item given: the screen flashes instead of the BGA, without texture: red on the odd
+    // thirds of the frame count, yellow on the even ones (25ff1).
+    if ((game_frame_ / 3) % 2 != 0) {
+      gl.color(1, 0, 0, 1);
+    } else {
+      gl.color(1, 1, 0, 1);
+    }
     gl.fill(white_.id, 0, 0, 640, 480);
   }
   if ((players_ & 0x20) == 0) {
@@ -764,11 +794,8 @@ void Machine::draw_judgment(Gl2D& gl, int slot) {
       gl.translate(-26, 0);
     }
   };
-  if (p.combo >= 4) {
-    gl.push();
-    number(p.combo);
-    gl.pop();
-  }
+  // No push: after the combo, the misses (if both) are 68 to the left.
+  if (p.combo >= 4) number(p.combo);
   if (p.miss_combo >= 4) {
     gl.color(1, 0.2f, 0.2f, 1);
     number(p.miss_combo);
@@ -820,8 +847,7 @@ void Machine::draw_life(Gl2D& gl, int player) {
       const auto x = static_cast<float>(k);
       gl.quad(bar, {x, 32, u, 0.125f}, {x, 0, u, 0.25f}, {256, 0, 1, 0.25f}, {256, 32, 1, 0.125f});
     } else {
-      // P2 grows the other way, from x = n + 2 to -1 (its texture coordinates are still
-      // to be read; these mirror P1's).
+      // P2 grows the other way, from x = n + 2 to -1, with the same u (0x2490e).
       const auto x = static_cast<float>(n + 2);
       gl.quad(bar, {x, 32, u, 0.125f}, {x, 0, u, 0.25f}, {-1, 0, 1, 0.25f}, {-1, 32, 1, 0.125f});
     }

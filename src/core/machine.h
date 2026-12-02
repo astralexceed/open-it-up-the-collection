@@ -408,6 +408,9 @@ class Machine {
   float wave_y_[kWavePoints]{};
 };
 
+// The Gl2D's current matrix in the draw list's coordinates, for the BGAs.
+Matrix list_matrix(const Gl2D& gl);
+
 // Frame `index` of the intro as the screen shows it, 640x480 RGB. Each pixel of
 // the 160x120 frame becomes a block of 4x4: rows 0 and 2 hold the pixel three times and
 // black; rows 1 and 3 are black.

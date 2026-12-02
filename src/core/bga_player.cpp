@@ -97,22 +97,23 @@ BgaPlayer::BgaPlayer(const Bga& bga, const Assets& assets, std::vector<std::stri
   missing_out.insert(missing_out.end(), missing.begin(), missing.end());
 }
 
-std::optional<Color> BgaPlayer::draw(DrawList& out, float t, float brightness, float alpha) const {
+std::optional<Color> BgaPlayer::draw(DrawList& out, float t, float brightness, float alpha, const Matrix& outer) const {
   std::optional<Color> last;
   for (const Layer& layer : layers_) {
-    if (const std::optional<Color> set = draw_one(out, layer, t, brightness, alpha, 0.0f, 0.0f)) last = set;
+    if (const std::optional<Color> set = draw_one(out, layer, t, brightness, alpha, 0.0f, 0.0f, outer)) last = set;
   }
   return last;
 }
 
-void BgaPlayer::draw_layer(DrawList& out, int slot, float t, float brightness, float dx, float dy, float alpha) const {
+void BgaPlayer::draw_layer(DrawList& out, int slot, float t, float brightness, float dx, float dy, float alpha,
+                           const Matrix& outer) const {
   for (const Layer& layer : layers_) {
-    if (layer.slot == slot) (void)draw_one(out, layer, t, brightness, alpha, dx, dy);
+    if (layer.slot == slot) (void)draw_one(out, layer, t, brightness, alpha, dx, dy, outer);
   }
 }
 
 std::optional<Color> BgaPlayer::draw_one(DrawList& out, const Layer& layer, float t, float brightness, float alpha,
-                                         float dx, float dy) const {
+                                         float dx, float dy, const Matrix& outer) const {
   {
     const std::optional<BgaPose> pose = bga_pose(*layer.keys, t);
     if (!pose) return std::nullopt;
@@ -126,8 +127,8 @@ std::optional<Color> BgaPlayer::draw_one(DrawList& out, const Layer& layer, floa
     const auto angle = static_cast<double>(lerp(a.rotation, b.rotation, f)) * kPi / 180.0;
     const float c = static_cast<float>(std::cos(angle)) * scale;
     const float s = static_cast<float>(std::sin(angle)) * scale;
-    const Matrix m = {c, s, x - c * a.pivot_x - s * a.pivot_y,
-                      -s, c, y + s * a.pivot_x - c * a.pivot_y};
+    const Matrix m = compose(outer, {c, s, x - c * a.pivot_x - s * a.pivot_y,
+                                     -s, c, y + s * a.pivot_x - c * a.pivot_y});
     // glColor4fv: OpenGL clamps each part to 0..1 (a fade can go below zero).
     const auto clamp = [](float v) { return std::min(1.0f, std::max(0.0f, v)); };
     const Color color = {clamp(lerp(a.red, b.red, f) * brightness), clamp(lerp(a.green, b.green, f) * brightness),

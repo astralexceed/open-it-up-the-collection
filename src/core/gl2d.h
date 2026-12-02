@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -48,6 +49,11 @@ class Gl2D {
   void color(float r, float g, float b, float a) { color_ = {r, g, b, a}; }
   void color(const Color& c) { color_ = c; }
   DrawList& list() { return out_; }
+  // The current matrix for what is drawn straight into the list (the BGAs), whose y grows
+  // downward: {a, b, c, d, e, f} with x' = a x + b y + c and y' = d x + e y + f.
+  std::array<float, 6> list_matrix() const {
+    return {m_.a, -m_.b, kScreenHeight * m_.b + m_.c, -m_.d, m_.e, kScreenHeight - kScreenHeight * m_.e - m_.f};
+  }
   const Color& color() const { return color_; }
 
   struct Corner {
