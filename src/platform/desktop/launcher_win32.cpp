@@ -26,7 +26,7 @@ constexpr COLORREF kPanel = RGB(0x17, 0x15, 0x28);
 constexpr COLORREF kLine = RGB(0x35, 0x2f, 0x59);
 constexpr COLORREF kInk = RGB(0xec, 0xe9, 0xf7);
 constexpr COLORREF kSoft = RGB(0xa7, 0xa1, 0xc4);
-constexpr COLORREF kOrange = RGB(0xf7, 0x93, 0x1e);  // The orange of the icon.
+constexpr COLORREF kAqua = RGB(0x2e, 0xd5, 0x73);  // The green at the top of the icon.
 constexpr COLORREF kWarn = RGB(0xff, 0x8a, 0x5c);
 // A checkbox's label is a separate STATIC with the checkbox's id plus this.
 constexpr int kCheckLabel = 1000;
@@ -471,7 +471,7 @@ void Launcher::draw_title(const DRAWITEMSTRUCT& item) {
   FillRect(item.hDC, &item.rcItem, panel_);
   const HGDIOBJ previous = SelectObject(item.hDC, title_font_);
   SetBkMode(item.hDC, TRANSPARENT);
-  const std::pair<const wchar_t*, COLORREF> runs[] = {{L"Open ", kInk}, {L"It UP", kOrange}, {L": The Collection Reimplementation", kInk}};
+  const std::pair<const wchar_t*, COLORREF> runs[] = {{L"Open ", kInk}, {L"It UP", kAqua}, {L": The Collection Reimplementation", kInk}};
   int x = item.rcItem.left;
   for (const auto& [run, color] : runs) {
     const int length = static_cast<int>(wcslen(run));

@@ -113,8 +113,8 @@ NSDictionary<NSString*, NSDictionary<NSString*, NSString*>*>* Texts() {
   return texts;
 }
 
-// The orange of the icon.
-NSColor* Orange() { return [NSColor colorWithSRGBRed:0xf7 / 255.0 green:0x93 / 255.0 blue:0x1e / 255.0 alpha:1.0]; }
+// The green at the top of the icon.
+NSColor* Aqua() { return [NSColor colorWithSRGBRed:0x2e / 255.0 green:0xd5 / 255.0 blue:0x73 / 255.0 alpha:1.0]; }
 NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blue:0x5c / 255.0 alpha:1.0]; }
 
 }  // namespace
@@ -233,7 +233,7 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
   NSMutableAttributedString* name = [[NSMutableAttributedString alloc] initWithString:@"Open It UP: The Collection Reimplementation"];
   [name addAttribute:NSFontAttributeName value:[NSFont boldSystemFontOfSize:24] range:NSMakeRange(0, name.length)];
   [name addAttribute:NSForegroundColorAttributeName value:NSColor.labelColor range:NSMakeRange(0, name.length)];
-  [name addAttribute:NSForegroundColorAttributeName value:Orange() range:NSMakeRange(5, 5)];
+  [name addAttribute:NSForegroundColorAttributeName value:Aqua() range:NSMakeRange(5, 5)];
   title.attributedStringValue = name;
 
   [self addSeparator];

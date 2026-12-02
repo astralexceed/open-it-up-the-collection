@@ -5,9 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open It UP: The Collection Reimplementation</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1000 1000%22%3E%3Cdefs%3E%3ClinearGradient id=%22s%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffb84d%22/%3E%3Cstop offset=%221%22 stop-color=%22%23e0660c%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%221000%22 height=%221000%22 rx=%22140%22 fill=%22url(%23s)%22/%3E%3Crect x=%22190%22 y=%22260%22 width=%22250%22 height=%22100%22 fill=%22%23fff%22/%3E%3Crect x=%22265%22 y=%22260%22 width=%22100%22 height=%22480%22 fill=%22%23fff%22/%3E%3Crect x=%22560%22 y=%22260%22 width=%22250%22 height=%22100%22 fill=%22%23000%22/%3E%3Crect x=%22560%22 y=%22260%22 width=%22100%22 height=%22480%22 fill=%22%23000%22/%3E%3Crect x=%22560%22 y=%22640%22 width=%22250%22 height=%22100%22 fill=%22%23000%22/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1000 1000%22%3E%3Cdefs%3E%3ClinearGradient id=%22s%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%232ed573%22/%3E%3Cstop offset=%220.125%22 stop-color=%22%2300ceaf%22/%3E%3Cstop offset=%220.25%22 stop-color=%22%2300c6d1%22/%3E%3Cstop offset=%220.375%22 stop-color=%22%2300bcf2%22/%3E%3Cstop offset=%220.5%22 stop-color=%22%2362acff%22/%3E%3Cstop offset=%220.625%22 stop-color=%22%23919bff%22/%3E%3Cstop offset=%220.75%22 stop-color=%22%23bb82ff%22/%3E%3Cstop offset=%220.875%22 stop-color=%22%23e662e3%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff4fa8%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%221000%22 height=%221000%22 rx=%22140%22 fill=%22url(%23s)%22/%3E%3Crect x=%22190%22 y=%22260%22 width=%22250%22 height=%22100%22 fill=%22%23fff%22/%3E%3Crect x=%22265%22 y=%22260%22 width=%22100%22 height=%22480%22 fill=%22%23fff%22/%3E%3Crect x=%22560%22 y=%22260%22 width=%22250%22 height=%22100%22 fill=%22%23000%22/%3E%3Crect x=%22560%22 y=%22260%22 width=%22100%22 height=%22480%22 fill=%22%23000%22/%3E%3Crect x=%22560%22 y=%22640%22 width=%22250%22 height=%22100%22 fill=%22%23000%22/%3E%3C/svg%3E">
 <style>
-  :root { color-scheme: dark; --panel: #171528; --raised: #221f3a; --line: #352f59; --ink: #ece9f7; --soft: #a7a1c4; --yellow: #ffcf33; --sky: #87ceeb; --blue: #49b4ff; --warn: #ff8a5c; --orange: #f7931e; }
+  :root { color-scheme: dark; --panel: #171528; --raised: #221f3a; --line: #352f59; --ink: #ece9f7; --soft: #a7a1c4; --yellow: #ffcf33; --sky: #87ceeb; --blue: #49b4ff; --warn: #ff8a5c; --aqua: #2ed573; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font: 14px/1.45 system-ui, sans-serif; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; outline: none; }
@@ -21,9 +21,9 @@
   .column.side { grid-template-rows: 1fr auto; align-content: stretch; }
   .column.side section:last-child { align-self: end; }
   @media (max-width: 720px) { .card { padding: 24px; } .columns { grid-template-columns: 1fr; } .column.side { grid-template-rows: none; } }
-  h1 span { color: var(--orange); }  /* The orange of the icon. */
+  h1 span { color: var(--aqua); }  /* The green at the top of the icon. */
   .field { display: grid; gap: 6px; color: var(--soft); font-size: 13px; }
-  .field input[type=range] { width: 100%; accent-color: var(--orange); }
+  .field input[type=range] { width: 100%; accent-color: var(--aqua); }
   select, button, .pick { font: inherit; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 3px; padding: 11px 12px; width: 100%; }
   .pick { display: block; text-align: center; cursor: pointer; background: var(--yellow); color: #17130a; font-weight: 700; border-color: transparent; }
   .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
