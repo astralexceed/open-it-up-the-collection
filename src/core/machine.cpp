@@ -422,7 +422,7 @@ void Machine::draw_number(Gl2D& gl, int value, int x0, int x1) {
     const float u = static_cast<float>(digit % 10) * 0.0625f;
     const float v = static_cast<float>(digit / 10) * 0.0625f + 0.375f;
     const auto fx0 = static_cast<float>(x0), fx1 = static_cast<float>(x1);
-    gl.quad(ui_.font.id, {fx0, 0x29, u, v}, {fx0, 0x19, u, v + 0.0625f}, {fx1, 0x19, u + 0.0625f, v + 0.0625f},
+    gl.tile(ui_.font.id, ui_.font.width, ui_.font.height, {fx0, 0x29, u, v}, {fx0, 0x19, u, v + 0.0625f}, {fx1, 0x19, u + 0.0625f, v + 0.0625f},
             {fx1, 0x29, u + 0.0625f, v});
     value /= 10;
     x0 -= 0xc;

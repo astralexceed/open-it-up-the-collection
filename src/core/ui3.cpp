@@ -52,7 +52,8 @@ void draw_piece(Gl2D& gl, const Sp2Piece& p) {
   if (!p.texture.valid()) return;
   const auto x0 = static_cast<float>(p.x0), x1 = static_cast<float>(p.x1);
   const auto y0 = static_cast<float>(p.y0), y1 = static_cast<float>(p.y1);
-  gl.quad(p.texture.id, {x0, y1, p.u0, p.v0}, {x1, y1, p.u1, p.v0}, {x1, y0, p.u1, p.v1}, {x0, y0, p.u0, p.v1});
+  gl.tile(p.texture.id, p.texture.width, p.texture.height, {x0, y1, p.u0, p.v0}, {x1, y1, p.u1, p.v0},
+          {x1, y0, p.u1, p.v1}, {x0, y0, p.u0, p.v1});
 }
 
 bool Ui::load(Host& host) {
@@ -94,7 +95,7 @@ void Ui::text(Gl2D& gl, int x, int y, std::string_view s) const {
       const float u = static_cast<float>(k % 32) * kCellU;
       const float v = static_cast<float>(k / 32) * kCellV;
       const auto fx = static_cast<float>(x), fy = static_cast<float>(y);
-      gl.quad(font.id, {fx, fy + 15, u, v}, {fx, fy, u, v + kCellV}, {fx + 8, fy, u + kCellU, v + kCellV},
+      gl.tile(font.id, font.width, font.height, {fx, fy + 15, u, v}, {fx, fy, u, v + kCellV}, {fx + 8, fy, u + kCellU, v + kCellV},
               {fx + 8, fy + 15, u + kCellU, v});
     }
     x += 8;

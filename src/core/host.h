@@ -19,6 +19,45 @@ struct Pixels {
   std::vector<std::uint8_t> data;
 };
 
+// The pictures' fully transparent texels keep a colour (often white) that the GPU's bilinear
+// filter blends into the edges of what is drawn: scaled up, a light line around each picture.
+// They take the average colour of their visible neighbours, two texels deep; the alpha is not
+// touched, so nothing else changes.
+inline void bleed_transparent(Pixels& p) {
+  if (p.channels != 4 || p.width <= 0 || p.height <= 0) return;
+  const int w = p.width, h = p.height;
+  std::vector<std::uint8_t> known(static_cast<std::size_t>(w) * static_cast<std::size_t>(h));
+  for (std::size_t i = 0; i < known.size(); ++i) known[i] = p.data[i * 4 + 3] != 0;
+  for (int pass = 0; pass < 2; ++pass) {
+    std::vector<std::uint8_t> next = known;
+    for (int y = 0; y < h; ++y) {
+      for (int x = 0; x < w; ++x) {
+        const std::size_t i = static_cast<std::size_t>(y) * static_cast<std::size_t>(w) + static_cast<std::size_t>(x);
+        if (known[i] != 0) continue;
+        int r = 0, g = 0, b = 0, n = 0;
+        for (int dy = -1; dy <= 1; ++dy) {
+          for (int dx = -1; dx <= 1; ++dx) {
+            const int xx = x + dx, yy = y + dy;
+            if ((dx == 0 && dy == 0) || xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+            const std::size_t j = static_cast<std::size_t>(yy) * static_cast<std::size_t>(w) + static_cast<std::size_t>(xx);
+            if (known[j] == 0) continue;
+            r += p.data[j * 4];
+            g += p.data[j * 4 + 1];
+            b += p.data[j * 4 + 2];
+            ++n;
+          }
+        }
+        if (n == 0) continue;
+        p.data[i * 4] = static_cast<std::uint8_t>(r / n);
+        p.data[i * 4 + 1] = static_cast<std::uint8_t>(g / n);
+        p.data[i * 4 + 2] = static_cast<std::uint8_t>(b / n);
+        next[i] = 1;
+      }
+    }
+    known.swap(next);
+  }
+}
+
 // What the engine needs from the platform. Paths are relative to the extracted library,
 // without the extension: "bga/81", "spr/00/arrow541", "png/00/font", "charts/tasha_e1".
 class Host {

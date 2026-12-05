@@ -121,7 +121,13 @@ class DesktopHost : public Host {
     const auto cached = textures_.find(path);
     if (cached != textures_.end()) return cached->second;
     Texture texture;
-    if (const std::optional<Pixels> image = pixels(path)) texture = upload(0, *image);
+    // Only the pictures drawn as sprites and BGAs, always blended: pictures uploaded by
+    // themselves (the tunnel's, the title) keep their texels as they are.
+    // (No light lines along the pictures' edges when scaled up: see bleed_transparent.)
+    if (std::optional<Pixels> image = pixels(path)) {
+      bleed_transparent(*image);
+      texture = upload(0, *image);
+    }
     textures_.emplace(path, texture);
     return texture;
   }

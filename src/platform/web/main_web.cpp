@@ -98,7 +98,13 @@ class WebHost : public piu::Host {
     const auto cached = textures_.find(path);
     if (cached != textures_.end()) return cached->second;
     piu::Texture texture;
-    if (const std::optional<piu::Pixels> image = pixels(path)) texture = upload(0, *image);
+    // Only the pictures drawn as sprites and BGAs, always blended: pictures uploaded by
+    // themselves (the tunnel's, the title) keep their texels as they are.
+    // (No light lines along the pictures' edges when scaled up: see bleed_transparent.)
+    if (std::optional<piu::Pixels> image = pixels(path)) {
+      piu::bleed_transparent(*image);
+      texture = upload(0, *image);
+    }
     textures_.emplace(path, texture);
     return texture;
   }

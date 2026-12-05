@@ -49,12 +49,13 @@ void draw_sp2(Gl2D& gl, const Sp2& sp2, int index) {
 }
 
 // A digit of 8 or 10 cells a row in a texture, bottom left at (x, y).
-void draw_digit(Gl2D& gl, TextureId texture, float x, float y, int digit, int per_row, float cell_u, float cell_v,
+void draw_digit(Gl2D& gl, const Texture& texture, float x, float y, int digit, int per_row, float cell_u, float cell_v,
                 float v_base, float w, float h) {
   const float u0 = static_cast<float>(digit % per_row) * cell_u;
   const float v0 = static_cast<float>(digit / per_row) * cell_v + v_base;
   const float u1 = u0 + cell_u, v1 = v0 + cell_v;
-  gl.quad(texture, {x, y + h, u0, v0}, {x, y, u0, v1}, {x + w, y, u1, v1}, {x + w, y + h, u1, v0});
+  gl.tile(texture.id, texture.width, texture.height, {x, y + h, u0, v0}, {x, y, u0, v1}, {x + w, y, u1, v1},
+          {x + w, y + h, u1, v0});
 }
 
 }  // namespace
@@ -789,7 +790,7 @@ void Machine::draw_judgment(Gl2D& gl, int slot) {
     // Three digits of event.tga.
     gl.translate(10, 0);
     for (int i = 0; i < 3; ++i) {
-      draw_digit(gl, ui_.event.id, 0, 0, value % 10, 8, 0.125f, 0.1875f, 0.375f, 32, 48);
+      draw_digit(gl, ui_.event, 0, 0, value % 10, 8, 0.125f, 0.1875f, 0.375f, 32, 48);
       value /= 10;
       gl.translate(-26, 0);
     }
@@ -806,7 +807,7 @@ void Machine::draw_judgment(Gl2D& gl, int slot) {
 void Machine::draw_score(Gl2D& gl, int value) {
   // Seven digits of font.tga.
   for (int i = 0; i < 7; ++i) {
-    draw_digit(gl, ui_.font.id, 0, 0, value % 10, 8, 0.125f, 0.15234375f, 0.53125f, 32, 39);
+    draw_digit(gl, ui_.font, 0, 0, value % 10, 8, 0.125f, 0.15234375f, 0.53125f, 32, 39);
     value /= 10;
     gl.translate(-24, 0);
   }
@@ -842,14 +843,15 @@ void Machine::draw_life(Gl2D& gl, int player) {
   gl.color(1, 1, 1, lit);
   // The bar is drawn on odd frames only, from the texture of piece 37.
   if ((steady_hud_ || game_frame_ % 2 != 0) && kPieceLifeBar < static_cast<int>(ui_.arrow542.pieces.size())) {
-    const TextureId bar = ui_.arrow542.pieces[kPieceLifeBar].texture.id;
+    const Texture& texture = ui_.arrow542.pieces[kPieceLifeBar].texture;
+    const TextureId bar = texture.id;
     if (player == 0) {
       const auto x = static_cast<float>(k);
-      gl.quad(bar, {x, 32, u, 0.125f}, {x, 0, u, 0.25f}, {256, 0, 1, 0.25f}, {256, 32, 1, 0.125f});
+      gl.tile(bar, texture.width, texture.height, {x, 32, u, 0.125f}, {x, 0, u, 0.25f}, {256, 0, 1, 0.25f}, {256, 32, 1, 0.125f});
     } else {
       // P2 grows the other way, from x = n + 2 to -1, with the same u (0x2490e).
       const auto x = static_cast<float>(n + 2);
-      gl.quad(bar, {x, 32, u, 0.125f}, {x, 0, u, 0.25f}, {-1, 0, 1, 0.25f}, {-1, 32, 1, 0.125f});
+      gl.tile(bar, texture.width, texture.height, {x, 32, u, 0.125f}, {x, 0, u, 0.25f}, {-1, 0, 1, 0.25f}, {-1, 32, 1, 0.125f});
     }
   }
   gl.color(1, 1, 1, 1);
@@ -882,7 +884,7 @@ void Machine::results_play(Gl2D& gl) {
     const auto number = [&](int value, int x, int y, int digits) {
       // event.tga, 10 cells a row, 24x40, every -22.
       for (int i = 0; i < digits; ++i) {
-        draw_digit(gl, ui_.event.id, static_cast<float>(x), static_cast<float>(y), value % 10, 10, 0.09375f, 0.15625f,
+        draw_digit(gl, ui_.event, static_cast<float>(x), static_cast<float>(y), value % 10, 10, 0.09375f, 0.15625f,
                    0.75f, 24, 40);
         value /= 10;
         x -= 0x16;

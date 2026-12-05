@@ -113,6 +113,24 @@ FakeHost make_host() {
   return host;
 }
 
+void test_sheet_edges() {
+  // HARD of arrow0.sp2: snow02.tga from (188, 87), 68x11, with the next tile right below.
+  // Scaled up, the sampling stays inside the centers of its own texels.
+  piu::DrawList list;
+  piu::Gl2D gl(list);
+  const float u0 = 188 / 256.0f, v0 = 87 / 256.0f, u1 = 256 / 256.0f, v1 = 98 / 256.0f;
+  gl.tile(7, 256, 256, {0, 11, u0, v0}, {68, 11, u1, v0}, {68, 0, u1, v1}, {0, 0, u0, v1});
+  const piu::Vertex& v = list.vertices()[0];
+  check(near(v.u_min, 188.5f / 256) && near(v.u_max, 255.5f / 256), "a tile is sampled from its first to its last texel");
+  check(near(v.v_min, 87.5f / 256) && near(v.v_max, 97.5f / 256), "the row below a tile does not blend into it");
+  check(near(v.u, u0) && near(v.v, v0), "a tile keeps its texture coordinates");
+  // A transparent texel takes the colour of its visible neighbours; the alpha stays.
+  piu::Pixels p{3, 1, 4, {10, 20, 30, 255, 252, 252, 252, 0, 252, 252, 252, 0}};
+  piu::bleed_transparent(p);
+  check(p.data[4] == 10 && p.data[5] == 20 && p.data[6] == 30 && p.data[7] == 0, "a transparent texel takes its neighbour's colour");
+  check(p.data[8] == 10 && p.data[11] == 0, "two texels deep");
+}
+
 void test_gl2d() {
   piu::DrawList list;
   piu::Gl2D gl(list);
@@ -661,6 +679,7 @@ int main() {
   test_service_menu();
   test_service_coin();
   test_gl2d();
+  test_sheet_edges();
   test_intro_screen();
   test_ui_text_and_sp2();
   test_bga_alpha_and_truncation();
