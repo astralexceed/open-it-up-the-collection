@@ -7,6 +7,8 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <set>
@@ -21,9 +23,11 @@
 #include "core/key_map.h"
 #include "core/key_map_screen.h"
 #include "core/machine.h"
+#include "core/png.h"
 #include "core/ui_atlas.h"
 #include "extractor/formats.h"
 #include "platform/desktop/audio.h"
+#include "platform/desktop/bezel_data.h"
 #include "platform/desktop/game_app.h"
 #include "platform/desktop/library.h"
 #include "render/gl.h"
@@ -207,6 +211,7 @@ class GameApp {
   void claim_focus();
   void handle_key(const SDL_KeyboardEvent& key, bool down);
   bool wait_for_frame();
+  void load_bezel();
   void after_swap(Uint64 before);
 
   SDL_Window* window_ = nullptr;
@@ -250,6 +255,33 @@ bool GameApp::start_video() {
   clock_base_ = SDL_GetPerformanceCounter();
   clock_scale_ = 1000.0 / static_cast<double>(SDL_GetPerformanceFrequency());
   return true;
+}
+
+// The frame of the CRT mode lives in Data/crt/bezel.png. The game writes the one it carries
+// there the first time; if the player puts another PNG there, that one is used.
+void GameApp::load_bezel() {
+  namespace fs = std::filesystem;
+  const auto apply = [&](const std::string& bytes) {
+    const std::optional<RgbaImage> image =
+        decode_png(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size());
+    if (!image) return false;
+    const std::optional<BezelHole> hole = find_bezel_hole(*image);
+    if (!hole) return false;
+    renderer_.set_bezel(*image, *hole);
+    return true;
+  };
+  const fs::path path = data_folder() / "crt" / "bezel.png";
+  std::error_code error;
+  if (!fs::exists(path, error)) {
+    fs::create_directories(path.parent_path(), error);
+    std::ofstream file(path, std::ios::binary);
+    file.write(reinterpret_cast<const char*>(desktop::kBezelPng), static_cast<std::streamsize>(desktop::kBezelPngSize));
+  }
+  if (const std::optional<std::string> bytes = read_file(path)) {
+    if (apply(*bytes)) return;
+    std::fprintf(stderr, "%s has no see-through window; using the bezel that comes with the game.\n", path.string().c_str());
+  }
+  apply(std::string(reinterpret_cast<const char*>(desktop::kBezelPng), desktop::kBezelPngSize));
 }
 
 bool GameApp::create_window(const Settings& settings, int width, int height) {
@@ -353,9 +385,17 @@ GameExit GameApp::run() {
   };
   settings_ = load_settings();
   if (!read_library_state().ready || !library_.open()) return fail("The game has not been extracted yet.");
-  if (!create_window(settings_, settings_.wide ? 1280 : 960, 720)) return fail("The game window could not be opened.");
+  // Adaptive opens the window with the shape of the screen.
+  int window_width = settings_.aspect == 1 ? 1280 : 960;
+  SDL_DisplayMode desktop{};
+  if (settings_.aspect == 2 && SDL_GetDesktopDisplayMode(0, &desktop) == 0 && desktop.h > 0) {
+    window_width = static_cast<int>(720.0 * desktop.w / desktop.h + 0.5);
+  }
+  if (!create_window(settings_, window_width, 720)) return fail("The game window could not be opened.");
   if (!renderer_.init()) return fail("OpenGL could not be started.");
-  renderer_.set_wide(settings_.wide);
+  renderer_.set_aspect(settings_.aspect);
+  renderer_.set_crt_filter(settings_.effective_crt_filter());
+  if (settings_.effective_crt_filter() == 2) load_bezel();
   audio_.open();
   for (int i = 0; i < 256; ++i) {
     if (const auto* path = library_.find("sfx:" + std::to_string(i))) audio_.load_sound(i, *path);

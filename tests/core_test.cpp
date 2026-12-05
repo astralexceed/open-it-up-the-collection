@@ -13,6 +13,7 @@
 #include "core/gl2d.h"
 #include "core/host.h"
 #include "core/machine.h"
+#include "core/png.h"
 #include "core/ui3.h"
 
 namespace {
@@ -616,6 +617,32 @@ void test_auto_play() {
   check(m.state() == 4 || m.state() == 5, "AUTO PLAY: la cancion pasa a resultados");
 }
 
+void test_bezel_window() {
+  // A 40x30 frame, opaque, with a see-through window from (8, 5) to (32, 25) and a soft edge.
+  piu::RgbaImage image;
+  image.width = 40;
+  image.height = 30;
+  image.pixels.assign(40 * 30 * 4, 0);
+  for (int y = 0; y < 30; ++y) {
+    for (int x = 0; x < 40; ++x) {
+      const bool inside = x >= 8 && x < 32 && y >= 5 && y < 25;
+      const bool edge = inside && (x == 8 || y == 5);
+      image.pixels[static_cast<std::size_t>((y * 40 + x) * 4 + 3)] = inside ? (edge ? 120 : 0) : 255;
+    }
+  }
+  const auto hole = piu::find_bezel_hole(image);
+  check(hole && std::fabs(hole->left - 8.0f / 40.0f) < 1e-6f && std::fabs(hole->right - 32.0f / 40.0f) < 1e-6f,
+        "the bezel's window goes from x 8 to 32");
+  check(hole && std::fabs(hole->top - 5.0f / 30.0f) < 1e-6f && std::fabs(hole->bottom - 25.0f / 30.0f) < 1e-6f,
+        "the bezel's window goes from y 5 to 25");
+  // An opaque middle has no window: the CRT then has black bars.
+  for (std::size_t i = 3; i < image.pixels.size(); i += 4) image.pixels[i] = 255;
+  check(!piu::find_bezel_hole(image).has_value(), "no window, no bezel");
+  // A damaged PNG gives nothing.
+  const std::uint8_t junk[8] = {0x89, 'P', 'N', 'G', 0, 0, 0, 0};
+  check(!piu::decode_png(junk, sizeof junk).has_value(), "rejects a damaged PNG");
+}
+
 }  // namespace
 
 int main() {
@@ -640,6 +667,7 @@ int main() {
   test_attract_loop();
   test_coins_and_start();
   test_free_play();
+  test_bezel_window();
   if (failures != 0) {
     std::printf("%d fallas\n", failures);
     return EXIT_FAILURE;
