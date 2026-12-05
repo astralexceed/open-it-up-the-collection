@@ -264,7 +264,7 @@ void Machine::draw_countdown(Gl2D& gl, int seconds) {
     const float v0 = static_cast<float>(d / 5) * 0.15625f + 0.6328125f;
     const float u1 = u0 + 0.1875f, v1 = v0 + 0.15625f;
     const auto fx = static_cast<float>(x);
-    gl.quad(digits_.id, {fx, 0x1ad + 40, u0, v0}, {fx, 0x1ad, u0, v1}, {fx + 48, 0x1ad, u1, v1},
+    gl.tile(digits_.id, digits_.width, digits_.height, {fx, 0x1ad + 40, u0, v0}, {fx, 0x1ad, u0, v1}, {fx + 48, 0x1ad, u1, v1},
             {fx + 48, 0x1ad + 40, u1, v0});
     value /= 10;
     x -= 0x28;
@@ -465,7 +465,7 @@ void Machine::draw_jacket(Gl2D& gl, int song, float x, float y, float scale) {
       const float u0 = static_cast<float>(k % 2) * 0.5f, u1 = u0 + 0.5f;
       const float v0 = static_cast<float>(k / 2) * 0.375f, v1 = v0 + 0.375f;
       const float w = 100.0f * scale, h = 71.0f * scale;
-      gl.quad(jackets_[s].id, {x - w, y - h, u0, v1}, {x + w, y - h, u1, v1}, {x + w, y + h, u1, v0},
+      gl.tile(jackets_[s].id, jackets_[s].width, jackets_[s].height, {x - w, y - h, u0, v1}, {x + w, y - h, u1, v1}, {x + w, y + h, u1, v0},
               {x - w, y + h, u0, v0});
       return;
     }

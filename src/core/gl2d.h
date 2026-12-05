@@ -65,6 +65,32 @@ class Gl2D {
     out_.quad(texture, vertex(a), vertex(b), vertex(c), vertex(d));
   }
 
+  // As quad, for a tile of a sprite sheet or a cell of a sheet of digits in a texture of
+  // width x height texels: the sampling is held inside the centers of the texels the
+  // corners span (see texel_centers), so the next tile does not blend into its edges.
+  void tile(TextureId texture, int width, int height, const Corner& a, const Corner& b, const Corner& c,
+            const Corner& d) {
+    if (width <= 0 || height <= 0) {
+      quad(texture, a, b, c, d);
+      return;
+    }
+    const auto low = [](float p, float q, float r, float s) { return std::fmin(std::fmin(p, q), std::fmin(r, s)); };
+    const auto high = [](float p, float q, float r, float s) { return std::fmax(std::fmax(p, q), std::fmax(r, s)); };
+    const auto w = static_cast<float>(width), h = static_cast<float>(height);
+    float u_min = 0, u_max = 0, v_min = 0, v_max = 0;
+    texel_centers(low(a.u, b.u, c.u, d.u) * w, high(a.u, b.u, c.u, d.u) * w, w, u_min, u_max);
+    texel_centers(low(a.v, b.v, c.v, d.v) * h, high(a.v, b.v, c.v, d.v) * h, h, v_min, v_max);
+    const auto held = [&](const Corner& p) {
+      Vertex v = vertex(p);
+      v.u_min = u_min;
+      v.v_min = v_min;
+      v.u_max = u_max;
+      v.v_max = v_max;
+      return v;
+    };
+    out_.quad(texture, held(a), held(b), held(c), held(d));
+  }
+
   // With GL_TEXTURE_2D turned off, through a white texture of one pixel.
   struct Point {
     float x, y;
