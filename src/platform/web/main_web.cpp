@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "core/png.h"
 #include "core/calibration_screen.h"
 #include "core/clock.h"
 #include "core/frame_limiter.h"
@@ -216,7 +217,21 @@ EMSCRIPTEN_KEEPALIVE int piu_start() {
   return 1;
 }
 
-EMSCRIPTEN_KEEPALIVE void piu_set_wide(int wide) { engine->renderer.set_wide(wide != 0); }
+// 0: Original (4:3). 1: Widescreen (16:9). 2: Adaptive, the whole canvas (port option).
+EMSCRIPTEN_KEEPALIVE void piu_set_wide(int aspect) { engine->renderer.set_aspect(aspect); }
+// Screen filter (port option). 0: none. 1: CRT. 2: CRT inside the bezel (with widescreen).
+EMSCRIPTEN_KEEPALIVE void piu_set_crt_filter(int filter) { engine->renderer.set_crt_filter(filter); }
+// The bezel, a PNG with a see-through window. 1 if it can be used.
+EMSCRIPTEN_KEEPALIVE int piu_set_bezel(const char* png, int size) {
+  if (png == nullptr || size <= 0) return 0;
+  const std::optional<piu::RgbaImage> image =
+      piu::decode_png(reinterpret_cast<const std::uint8_t*>(png), static_cast<std::size_t>(size));
+  if (!image) return 0;
+  const std::optional<piu::BezelHole> hole = piu::find_bezel_hole(*image);
+  if (!hole) return 0;
+  engine->renderer.set_bezel(*image, *hole);
+  return 1;
+}
 // How late, in ms, the player hears the music (the calibration).
 EMSCRIPTEN_KEEPALIVE void piu_set_audio_offset(int ms) { engine->audio_offset_ms = ms; }
 // AUTO PLAY (port option): every arrow PERFECT. Takes effect at the next power-on.

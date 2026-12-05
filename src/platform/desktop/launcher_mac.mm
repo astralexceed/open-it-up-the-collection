@@ -5,6 +5,7 @@
 #include <spawn.h>
 #include <sys/wait.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,11 @@ NSDictionary<NSString*, NSDictionary<NSString*, NSString*>*>* Texts() {
       @"aspectRatio" : @"Aspect ratio",
       @"aspectOriginal" : @"Original (4:3)",
       @"aspectWide" : @"Widescreen (16:9)",
+      @"aspectFill" : @"Adaptive (fills the screen)",
+      @"crtFilter" : @"Screen filter",
+      @"filterNone" : @"None",
+      @"filterCrt" : @"CRT Filter",
+      @"filterCrtBezel" : @"CRT Filter (Bezel)",
       @"menuLanguage" : @"Menu language",
       @"languageEnglish" : @"English",
       @"languageSpanish" : @"Spanish",
@@ -79,6 +85,11 @@ NSDictionary<NSString*, NSDictionary<NSString*, NSString*>*>* Texts() {
       @"aspectRatio" : @"Relación de aspecto",
       @"aspectOriginal" : @"Original (4:3)",
       @"aspectWide" : @"Panorámica (16:9)",
+      @"aspectFill" : @"Adaptativo (llena la pantalla)",
+      @"crtFilter" : @"Filtro de pantalla",
+      @"filterNone" : @"Ninguno",
+      @"filterCrt" : @"Filtro CRT",
+      @"filterCrtBezel" : @"Filtro CRT (bisel)",
       @"menuLanguage" : @"Idioma del menú",
       @"languageEnglish" : @"Inglés",
       @"languageSpanish" : @"Español",
@@ -142,6 +153,7 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
   NSButton* _mapKeys;
   NSButton* _calibrate;
   NSPopUpButton* _aspect;
+  NSPopUpButton* _crtFilter;
   NSPopUpButton* _language;
   NSPopUpButton* _display;
   piu::desktop::Settings _settings;
@@ -273,7 +285,8 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
 
   _stack = right;
   [self labelForKey:@"additionalSettings" size:13 bold:YES];
-  _aspect = [self addPopupForKey:@"aspectRatio" action:@selector(settingChanged:)];
+  _aspect = [self addPopupForKey:@"aspectRatio" action:@selector(aspectChanged:)];
+  _crtFilter = [self addPopupForKey:@"crtFilter" action:@selector(settingChanged:)];
   _language = [self addPopupForKey:@"menuLanguage" action:@selector(languageChanged:)];
   _display = [self addPopupForKey:@"displayMode" action:@selector(settingChanged:)];
   _autoPlay = [NSButton checkboxWithTitle:@"" target:self action:@selector(settingChanged:)];
@@ -346,7 +359,8 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
 
 - (void)renderTexts {
   for (NSTextField* label in _translated) label.stringValue = [self text:label.identifier];
-  [self fillPopup:_aspect keys:@[ @"aspectOriginal", @"aspectWide" ] selected:_settings.wide ? 1 : 0];
+  [self fillPopup:_aspect keys:@[ @"aspectOriginal", @"aspectWide", @"aspectFill" ] selected:_settings.aspect];
+  [self renderFilter];
   [self fillPopup:_language keys:@[ @"languageEnglish", @"languageSpanish" ] selected:_settings.language == "es" ? 1 : 0];
   [self fillPopup:_display keys:@[ @"displayWindowed", @"displayFullscreen" ] selected:_settings.fullscreen ? 1 : 0];
   _autoPlay.title = [self text:@"autoPlay"];
@@ -407,7 +421,8 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
 }
 
 - (void)storeChoices {
-  _settings.wide = _aspect.indexOfSelectedItem == 1;
+  _settings.aspect = static_cast<int>(std::clamp<NSInteger>(_aspect.indexOfSelectedItem, 0, 2));
+  _settings.crt_filter = static_cast<int>(std::clamp<NSInteger>(_crtFilter.indexOfSelectedItem, 0, 2));
   _settings.fullscreen = _display.indexOfSelectedItem == 1;
   _settings.auto_play = _autoPlay.state == NSControlStateValueOn;
   _settings.steady_hud = _steadyHud.state == NSControlStateValueOn;
@@ -429,6 +444,17 @@ NSColor* Warning() { return [NSColor colorWithSRGBRed:1.0 green:0x8a / 255.0 blu
 
 - (void)settingChanged:(id)sender {
   [self storeChoices];
+}
+
+// The bezel is only offered with widescreen.
+- (void)renderFilter {
+  NSArray<NSString*>* keys = _settings.aspect == 1 ? @[ @"filterNone", @"filterCrt", @"filterCrtBezel" ] : @[ @"filterNone", @"filterCrt" ];
+  [self fillPopup:_crtFilter keys:keys selected:_settings.effective_crt_filter()];
+}
+
+- (void)aspectChanged:(id)sender {
+  [self storeChoices];
+  [self renderFilter];
 }
 
 - (void)languageChanged:(id)sender {
